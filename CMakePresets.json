@@ -332,6 +332,60 @@
         ]
       },
       {
+        "name": "conda-macos11",
+        "hidden": true,
+        "displayName": "Conda macOS 11",
+        "description": "Conda profile targeting macOS 11 on Intel",
+        "condition": {
+            "type": "equals",
+            "lhs": "${hostSystemName}",
+            "rhs": "Darwin"
+        },
+        "inherits": [
+          "conda-macos"
+        ],
+        "cacheVariables": {
+          "CMAKE_OSX_ARCHITECTURES": {
+            "type": "STRING",
+            "value": "x86_64"
+          },
+          "CMAKE_OSX_DEPLOYMENT_TARGET": {
+            "type": "STRING",
+            "value": "11.0"
+          }
+        }
+      },
+      {
+        "name": "conda-macos11-debug",
+        "displayName": "Conda macOS 11 Debug",
+        "description": "Conda debug profile targeting macOS 11 on Intel",
+        "inherits": [
+          "conda-debug",
+          "conda-macos11"
+        ],
+        "binaryDir": "${sourceDir}/build/macos11-debug"
+      },
+      {
+        "name": "conda-macos11-rel-with-deb-info",
+        "displayName": "Conda macOS 11 RelWithDebInfo",
+        "description": "Conda RelWithDebInfo profile targeting macOS 11 on Intel",
+        "inherits": [
+          "conda-rel-with-deb-info",
+          "conda-macos11"
+        ],
+        "binaryDir": "${sourceDir}/build/macos11-relWithDebInfo"
+      },
+      {
+        "name": "conda-macos11-release",
+        "displayName": "Conda macOS 11 Release",
+        "description": "Conda release profile targeting macOS 11 on Intel",
+        "inherits": [
+          "conda-release",
+          "conda-macos11"
+        ],
+        "binaryDir": "${sourceDir}/build/macos11-release"
+      },
+      {
         "name": "conda-windows-debug",
         "displayName": "Conda Debug",
         "description": "Conda debug profile",

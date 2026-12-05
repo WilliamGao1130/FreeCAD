@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ***************************************************************************
+# *                                                                         *
+# *   This file is part of FreeCAD.                                         *
+# *                                                                         *
+# *   FreeCAD is free software: you can redistribute it and/or modify it    *
+# *   under the terms of the GNU Lesser General Public License as           *
+# *   published by the Free Software Foundation, either version 2.1 of the  *
+# *   License, or (at your option) any later version.                       *
+# *                                                                         *
+# *   FreeCAD is distributed in the hope that it will be useful, but        *
+# *   WITHOUT ANY WARRANTY; without even the implied warranty of            *
+# *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU      *
+# *   Lesser General Public License for more details.                       *
+# *                                                                         *
+# *   You should have received a copy of the GNU Lesser General Public      *
+# *   License along with FreeCAD. If not, see                               *
+# *   <https://www.gnu.org/licenses/>.                                      *
+# *                                                                         *
+# ***************************************************************************
+
+# Isolated pixi environment for building FreeCAD on macOS 11 (Intel).
+#
+# This manifest is intentionally kept separate from the root pixi.toml. The
+# default environment tracks the latest Qt (6.11+), whose conda packages
+# require macOS 14 or newer. Qt 6.7.3 is the last conda-forge Qt 6 release
+# whose osx-64 packages still declare `__osx >=11.0`, so it is pinned here
+# together with a matching PySide6 and a macOS 11 deployment target.
+#
+# The whole native stack is pinned to the last release line that still targets
+# macOS 11: OCCT 7.8/7.9 and VTK 9.3.1. Newer OCCT/VTK builds are linked
+# against Qt 6.8+ (and later Qt 6.11+), which cannot coexist with Qt 6.7.3.
+# FreeCAD still supports OCCT 7.8+ through its OCC_VERSION_HEX guards.
+#
+# The build reuses the repository-root CMakePresets.json. The matching
+# `conda-macos11-*` presets set CMAKE_OSX_DEPLOYMENT_TARGET=11.0 and build into
+# build/macos11-* so they never clobber the default macOS build directories.
+#
+# Usage (from this directory or the repository root):
+#   pixi run configure-release
+#   pixi run build-release
+#   pixi run test-release
+
+[workspace]
+name = "FreeCAD-macos11"
+version = "0.1.0"
+description = "FreeCAD build environment for macOS 11 (Intel, Qt 6.7.3)"
+channels = ["conda-forge"]
+platforms = [
+    { platform = "osx-64", macos = "11.0" },
+]
+requires-pixi = ">=0.82.1"
+
+[dependencies]
+av = "*"
+blinker = "*"
+calculix = "*"
+ccache = "*"
+cmake = "*"
+conda-devenv = "*"
+debugpy = "*"
+defusedxml = "*"
+docutils = "*"
+doxygen = "*"
+eigen = "*"
+expat = "*"
+fmt = "*"
+freetype = "*"
+git = "*"
+gmsh = ">=4.13.1,<5"
+graphviz = "*"
+gtest = "*"
+harfbuzz = "*"
+hdf5 = "*"
+ifcopenshell = "*"
+lark = "*"
+libboost-devel = "*"
+lxml = "*"
+matplotlib = "*"
+nine = "*"
+ninja = "*"
+noqt5 = "*"
+numpy = "*"
+nlohmann_json = "*"
+occt = ">=7.8,<8.0"
+opencamlib = "*"
+openssl = "*"
+pandas = "*"
+pcl = "*"
+pip = "*"
+ply = "*"
+pre-commit = "*"
+pyright = "*"
+pybind11 = "*"
+pycollada = "*"
+# Qt 6.7.3 is the last conda-forge Qt 6 release that still supports macOS 11.
+qt6-main = "6.7.3.*"
+pyside6 = "6.7.3.*"
+python = ">=3.13,<3.14" ## VFX Platform for compatibility with Blender
+pyyaml = "*"
+requests = "*"
+scipy = "*"
+six = "*"
+smesh = "*"
+swig = "*"
+sympy = "*"
+typing-extensions = "*"
+tbb-devel = "*"
+# VTK 9.3.1 is the last release built against Qt 6.7 for osx-64 and it ships
+# Python 3.13 bindings.
+vtk = "9.3.1.*"
+xerces-c = "*"
+xlutils = "*"
+yaml-cpp = "*"
+zlib = "*"
+zstd = "*"
+compiler-rt = ">=18.1.8,<22"
+blas = { version = "*", build = "openblas*" }
+
+## macOS Dependencies (Intel)
+[target.osx-64.dependencies]
+## The default environment pins clang 23 to work around a macOS 27 SDK
+## <math.h> issue. That workaround is not needed for a macOS 11 deployment
+## target, and clang 23 pulls in zstd 1.6 / icu 79, which cannot coexist with
+## Qt 6.7.3 (icu 75, zstd 1.5). Stay on a compiler line that matches the
+## legacy Qt stack.
+clang_osx-64 = ">=18.1.8,<22"
+clangxx_osx-64 = ">=18.1.8,<22"
+compiler-rt = ">=18.1.8,<22"
+cpptrace = "*"
+sed = "*"
+
+[tasks]
+initialize = { cmd = ["git", "submodule", "update", "--init", "--recursive"] }
+
+configure = [{ task = "configure-release" }]
+build = [{ task = "build-release" }]
+install = [{ task = "install-release" }]
+test = [{ task = "test-release" }]
+freecad = [{ task = "freecad-release" }]
+
+# The task working directory is this manifest's directory, so every CMake
+# invocation first jumps to the repository root where CMakePresets.json lives.
+configure-rel-with-deb-info = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --preset conda-macos11-rel-with-deb-info {{ extra_args }}'], args = [{ arg = "extra_args", default = "" }], depends-on = ["initialize"], env = { CFLAGS = "", CXXFLAGS = "", DEBUG_CFLAGS = "", DEBUG_CXXFLAGS = "" } }
+configure-debug = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --preset conda-macos11-debug {{ extra_args }}'], args = [{ arg = "extra_args", default = "" }], depends-on = ["initialize"], env = { CFLAGS = "", CXXFLAGS = "", DEBUG_CFLAGS = "", DEBUG_CXXFLAGS = "" } }
+configure-release = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --preset conda-macos11-release'], depends-on = ["initialize"], env = { CFLAGS = "", CXXFLAGS = "", DEBUG_CFLAGS = "", DEBUG_CXXFLAGS = "" } }
+
+build-rel-with-deb-info = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --build build/macos11-relWithDebInfo'] }
+build-debug = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --build build/macos11-debug'] }
+build-release = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --build build/macos11-release'] }
+
+install-rel-with-deb-info = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --install build/macos11-relWithDebInfo'] }
+install-debug = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --install build/macos11-debug'] }
+install-release = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --install build/macos11-release'] }
+
+test-rel-with-deb-info = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && ctest --test-dir build/macos11-relWithDebInfo'] }
+test-debug = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && ctest --test-dir build/macos11-debug'] }
+test-release = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && ctest --test-dir build/macos11-release'] }
+
+freecad-rel-with-deb-info = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && exec build/macos11-relWithDebInfo/bin/FreeCAD'] }
+freecad-debug = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && exec build/macos11-debug/bin/FreeCAD'] }
+freecad-release = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && exec build/macos11-release/bin/FreeCAD'] }

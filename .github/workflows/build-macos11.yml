@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#
+# This file is part of FreeCAD.
+#
+# FreeCAD is free software: you can redistribute it and/or modify it
+# under the terms of the GNU Lesser General Public License as published by
+# the Free Software Foundation, either version 2.1 of the License, or
+# (at your option) any later version.
+#
+# FreeCAD is distributed in the hope that it will be useful, but
+# WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+# or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public
+# License for more details.
+
+# Build FreeCAD against the isolated macOS 11 environment in contrib/macos11.
+# Qt 6.7.3 is the last conda-forge Qt 6 release that still supports macOS 11,
+# so this job verifies that the tree keeps building with it.
+
+name: macOS 11 (Intel, Qt 6.7.3)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - "contrib/macos11/**"
+      - "CMakePresets.json"
+      - ".github/workflows/build-macos11.yml"
+  pull_request:
+    paths:
+      - "contrib/macos11/**"
+      - "CMakePresets.json"
+      - ".github/workflows/build-macos11.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (Qt 6.7.3, deployment target 11.0)
+    runs-on: macos-15-intel
+    env:
+      CCACHE_COMPRESS: "true"
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: "1G"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pixi
+        uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+        with:
+          pixi-version: v0.82.1
+          manifest-path: contrib/macos11/pixi.toml
+          locked: true
+          cache: true
+
+      - name: Configure
+        working-directory: contrib/macos11
+        run: pixi run configure-release
+
+      - name: Build
+        working-directory: contrib/macos11
+        run: pixi run build-release
+
+      - name: Test
+        working-directory: contrib/macos11
+        run: pixi run test-release
+
+      - name: Verify macOS 11 deployment target
+        working-directory: contrib/macos11
+        run: |
+          binary="$(git rev-parse --show-toplevel)/build/macos11-release/bin/FreeCAD"
+          echo "Inspecting $binary"
+          otool -l "$binary" | grep -A3 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"
+          if otool -l "$binary" | grep -A3 LC_BUILD_VERSION | grep -q "minos 11\."; then
+            echo "OK: deployment target is macOS 11"
+          else
+            echo "::error::FreeCAD does not target macOS 11; a linked dependency likely raised the minimum."
+            exit 1
+          fi
