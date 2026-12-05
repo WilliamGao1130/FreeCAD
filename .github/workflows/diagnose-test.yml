@@ -111,7 +111,11 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           FC_CRASH_TEST_DIR: /tmp/fc-crash-diag
         run: |
-          set -u
+          set -ux
+          echo "TESTS=[$TESTS] TEST_BINARY=[$TEST_BINARY] BUILD_DIR=[$BUILD_DIR]"
+          command -v pixi
+          pixi --version
+          ls -l "$BUILD_DIR/tests/$TEST_BINARY"
           rm -rf /tmp/fc-crash-diag
           case "$TEST_BINARY" in
             ""|*[!A-Za-z0-9_]*)
@@ -129,6 +133,7 @@ jobs:
             [ -z "$filter" ] && continue
             echo "::group::$TEST_BINARY --gtest_filter=$filter"
             TEST_FILTER="$filter" pixi run bash -c '
+              set -x
               export DYLD_LIBRARY_PATH="$CONDA_PREFIX/lib:${BUILD_DIR}/lib:${DYLD_LIBRARY_PATH:-}"
               "${BUILD_DIR}/tests/${TEST_BINARY}" \
                 --gtest_filter="${TEST_FILTER}" \
