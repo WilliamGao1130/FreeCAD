@@ -140,7 +140,7 @@ jobs:
                 --gtest_repeat="${TEST_REPEAT}"
             ' || status=1
             echo "::endgroup::"
-          done < <(printf '%s' "$TESTS" | tr ',' '\n')
+          done < <(printf '%s\n' "$TESTS" | tr ',' '\n')
           exit "$status"
 
       - name: Dump captured frames
