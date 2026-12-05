@@ -366,7 +366,10 @@ void DlgSettingsNavigation::retranslate()
     // add submenu at the end to select navigation style
     std::map<Base::Type, std::string> styles = UserNavigationStyle::getUserFriendlyNames();
     for (const auto& style : styles) {
-        QByteArray data(style.first.getName());
+        // Base::Type::getName() returns std::string_view; QByteArray only gained
+        // a std::string_view constructor after Qt 6.7, so build it explicitly.
+        const auto styleName = style.first.getName();
+        QByteArray data(styleName.data(), static_cast<qsizetype>(styleName.size()));
         QString name = QApplication::translate(
             std::string {style.first.getName()}.c_str(),
             style.second.c_str()
