@@ -26,12 +26,14 @@ on:
     branches: [main]
     paths:
       - "contrib/macos11/**"
+      - "package/bundle/**"
       - "tests/**"
       - "CMakePresets.json"
       - ".github/workflows/build-macos11.yml"
   pull_request:
     paths:
       - "contrib/macos11/**"
+      - "package/bundle/**"
       - "tests/**"
       - "CMakePresets.json"
       - ".github/workflows/build-macos11.yml"
