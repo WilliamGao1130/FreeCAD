@@ -48,7 +48,9 @@ jobs:
     env:
       CCACHE_COMPRESS: "true"
       CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: "1G"
+      CCACHE_MAXSIZE: "4G"
+      # Version strings embed __DATE__/__TIME__; without this every checkout is a full miss.
+      CCACHE_SLOPPINESS: "time_macros"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,6 +62,16 @@ jobs:
           manifest-path: contrib/macos11/pixi.toml
           locked: true
           cache: true
+
+      # Runners are ephemeral; without this every run recompiles the whole tree.
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-macos11-${{ hashFiles('contrib/macos11/pixi.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-macos11-${{ hashFiles('contrib/macos11/pixi.lock') }}-
+            ccache-macos11-
 
       - name: Configure
         working-directory: contrib/macos11
@@ -114,3 +126,11 @@ jobs:
             echo "::error::FreeCAD does not target macOS 11; a linked dependency likely raised the minimum."
             exit 1
           fi
+
+      # Save even when the build or the tests failed, so the next iteration is warm.
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-macos11-${{ hashFiles('contrib/macos11/pixi.lock') }}-${{ github.run_id }}
