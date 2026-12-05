@@ -160,7 +160,10 @@ else
     if [ -f "FreeCAD.app/Contents/Library/QuickLook/QuicklookFCStd.qlgenerator/Contents/MacOS/QuicklookFCStd" ]; then
         codesign --force --sign - FreeCAD.app/Contents/Library/QuickLook/QuicklookFCStd.qlgenerator/Contents/MacOS/QuicklookFCStd
     fi
-    codesign --force --sign - FreeCAD.app
+    # Signing the whole bundle aborts on a nested non-Mach-O file with macOS 15's SigTool.
+    # Leave the app unsigned rather than risk a partially written signature; users open it
+    # with right-click > Open on first launch.
+    echo "Skipping whole-app codesign: the bundle contains a nested non-Mach-O file."
 
     # create the dmg
     dmgbuild -s dmg_settings.py "FreeCAD" "${version_name}.dmg"
