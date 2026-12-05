@@ -165,7 +165,7 @@ jobs:
           path: |
             build/macos11-release/bin/
             build/macos11-release/lib/*.dylib
-            build/macos11-release/tests/App_tests_run
+            build/macos11-release/tests/*_tests_run
             build/macos11-release/Testing/Temporary/LastTest.log
           if-no-files-found: warn
 

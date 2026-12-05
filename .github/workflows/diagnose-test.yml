@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#
+# Run selected C++ tests against a build artifact from an existing macOS 11
+# workflow run. This skips the build and is meant for iterating on a single
+# failing test.
+
+name: Diagnose C++ test
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: "Run ID or run URL that produced the build artifact"
+        required: true
+        type: string
+      artifact_name:
+        description: "Artifact name (default: FreeCAD-macos11-<source run sha>)"
+        required: false
+        type: string
+        default: ""
+      ref:
+        description: "Commit to check out (default: the source run's head SHA)"
+        required: false
+        type: string
+        default: ""
+      test_binary:
+        description: "Test executable under build/macos11-release/tests"
+        required: true
+        type: string
+        default: "Base_tests_run"
+      tests:
+        description: "Comma-separated gtest filters; each one runs separately"
+        required: true
+        type: string
+        default: "CrashReporterTests.realCrashCapturesUsableFrames"
+      repeat:
+        description: "gtest --gtest_repeat count"
+        required: false
+        type: string
+        default: "1"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  run:
+    name: Run ${{ inputs.test_binary }}
+    runs-on: macos-15-intel
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_DIR: ${{ github.workspace }}/build/macos11-release
+    steps:
+      - name: Resolve source run
+        id: source
+        env:
+          SOURCE_RUN: ${{ inputs.source_run }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          run_id="$(printf '%s' "$SOURCE_RUN" | sed -n 's#.*/actions/runs/\([0-9][0-9]*\).*#\1#p')"
+          if [ -z "$run_id" ]; then
+            run_id="$SOURCE_RUN"
+          fi
+          case "$run_id" in
+            *[!0-9]*|"")
+              echo "::error::Not a run ID or run URL: $SOURCE_RUN"
+              exit 1
+              ;;
+          esac
+          sha="$(gh run view "$run_id" --json headSha --jq .headSha)"
+          if [ -z "$ARTIFACT_NAME" ]; then
+            ARTIFACT_NAME="FreeCAD-macos11-$sha"
+          fi
+          {
+            echo "run_id=$run_id"
+            echo "sha=$sha"
+            echo "artifact=$ARTIFACT_NAME"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || steps.source.outputs.sha }}
+
+      - name: Set up pixi
+        uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+        with:
+          pixi-version: v0.82.1
+          manifest-path: contrib/macos11/pixi.toml
+          locked: true
+          cache: true
+
+      - name: Download build artifact
+        run: |
+          gh run download "${{ steps.source.outputs.run_id }}" \
+            --name "${{ steps.source.outputs.artifact }}" \
+            --dir "$BUILD_DIR"
+
+      - name: Run selected tests
+        working-directory: contrib/macos11
+        env:
+          TESTS: ${{ inputs.tests }}
+          TEST_BINARY: ${{ inputs.test_binary }}
+          TEST_REPEAT: ${{ inputs.repeat }}
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -u
+          case "$TEST_BINARY" in
+            ""|*[!A-Za-z0-9_]*)
+              echo "::error::Invalid test binary: $TEST_BINARY"
+              exit 1
+              ;;
+          esac
+          if [ ! -f "$BUILD_DIR/tests/$TEST_BINARY" ]; then
+            echo "::error::$BUILD_DIR/tests/$TEST_BINARY is missing from the artifact"
+            exit 1
+          fi
+          chmod +x "$BUILD_DIR/tests/$TEST_BINARY"
+          status=0
+          while IFS= read -r filter; do
+            [ -z "$filter" ] && continue
+            echo "::group::$TEST_BINARY --gtest_filter=$filter"
+            TEST_FILTER="$filter" pixi run bash -c '
+              export DYLD_LIBRARY_PATH="$CONDA_PREFIX/lib:${BUILD_DIR}/lib:${DYLD_LIBRARY_PATH:-}"
+              "${BUILD_DIR}/tests/${TEST_BINARY}" \
+                --gtest_filter="${TEST_FILTER}" \
+                --gtest_repeat="${TEST_REPEAT}"
+            ' || status=1
+            echo "::endgroup::"
+          done < <(printf '%s' "$TESTS" | tr ',' '\n')
+          exit "$status"
