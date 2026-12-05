@@ -158,7 +158,7 @@ install-release = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" 
 
 test-rel-with-deb-info = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && ctest --test-dir build/macos11-relWithDebInfo'] }
 test-debug = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && ctest --test-dir build/macos11-debug'] }
-test-release = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && ctest --test-dir build/macos11-release --output-on-failure --repeat until-pass:2'] }
+test-release = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && ctest --test-dir build/macos11-release -j 4 --output-on-failure --repeat until-pass:2'] }
 
 freecad-rel-with-deb-info = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && exec build/macos11-relWithDebInfo/bin/FreeCAD'] }
 freecad-debug = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && exec build/macos11-debug/bin/FreeCAD'] }
