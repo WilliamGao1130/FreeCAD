@@ -89,6 +89,19 @@ jobs:
         working-directory: contrib/macos11
         run: pixi run test-release
 
+      - name: Summarize failing tests
+        if: failure()
+        run: |
+          log="${{ github.workspace }}/build/macos11-release/Testing/Temporary/LastTest.log"
+          [ -f "$log" ] || exit 0
+          {
+            echo "### Failing tests (Qt 6.7.3)"
+            echo ""
+            echo '```'
+            tail -n 400 "$log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Verify macOS 11 deployment target
         working-directory: contrib/macos11
         run: |
