@@ -148,6 +148,9 @@ configure-release = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)
 build-rel-with-deb-info = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --build build/macos11-relWithDebInfo'] }
 build-debug = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --build build/macos11-debug'] }
 build-release = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --build build/macos11-release'] }
+# Compatibility audit: keep compiling after errors so a single run reports every
+# Qt 6.7.3 incompatibility instead of stopping at the first failing file.
+build-audit = { cmd = ['bash', '-o', 'pipefail', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --build build/macos11-release -- -k 0 2>&1 | tee build/macos11-audit.log'] }
 
 install-rel-with-deb-info = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --install build/macos11-relWithDebInfo'] }
 install-debug = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --install build/macos11-debug'] }

@@ -65,9 +65,25 @@ jobs:
         working-directory: contrib/macos11
         run: pixi run configure-release
 
+      # Keep going after the first error so one run enumerates every file that
+      # still relies on Qt 6.8+ APIs, instead of fixing them one run at a time.
       - name: Build
         working-directory: contrib/macos11
-        run: pixi run build-release
+        run: pixi run build-audit
+
+      - name: Summarize incompatible sources
+        if: failure()
+        run: |
+          log="${{ github.workspace }}/build/macos11-audit.log"
+          [ -f "$log" ] || exit 0
+          {
+            echo "### Qt 6.7.3 incompatibility audit"
+            echo ""
+            echo '```'
+            grep -hoE '^[^ ]+\.(cpp|cc|mm|h|hpp):[0-9]+:[0-9]+: (fatal )?error: .*' "$log" \
+              | sort -u | head -300
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Test
         working-directory: contrib/macos11
