@@ -67,7 +67,7 @@ jobs:
               exit 1
               ;;
           esac
-          sha="$(gh run view "$run_id" --json headSha --jq .headSha)"
+          sha="$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)"
           if [ -z "$ARTIFACT_NAME" ]; then
             ARTIFACT_NAME="FreeCAD-macos11-$sha"
           fi
@@ -93,6 +93,7 @@ jobs:
       - name: Download build artifact
         run: |
           gh run download "${{ steps.source.outputs.run_id }}" \
+            --repo "$GITHUB_REPOSITORY" \
             --name "${{ steps.source.outputs.artifact }}" \
             --dir "$BUILD_DIR"
 
@@ -103,8 +104,10 @@ jobs:
           TEST_BINARY: ${{ inputs.test_binary }}
           TEST_REPEAT: ${{ inputs.repeat }}
           QT_QPA_PLATFORM: offscreen
+          FC_CRASH_TEST_DIR: /tmp/fc-crash-diag
         run: |
           set -u
+          rm -rf /tmp/fc-crash-diag
           case "$TEST_BINARY" in
             ""|*[!A-Za-z0-9_]*)
               echo "::error::Invalid test binary: $TEST_BINARY"
@@ -129,3 +132,62 @@ jobs:
             echo "::endgroup::"
           done < <(printf '%s' "$TESTS" | tr ',' '\n')
           exit "$status"
+
+      - name: Dump captured frames
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob
+          import struct
+
+          NO_STRING = 0xFFFFFFFF
+          reports = glob.glob('/tmp/fc-crash-diag/**/*.fcrash', recursive=True)
+          print(f'crash reports: {len(reports)}')
+          for path in sorted(reports):
+              data = open(path, 'rb').read()
+              if len(data) < 128:
+                  print(f'{path}: too short ({len(data)} bytes)')
+                  continue
+              magic, version = struct.unpack_from('<II', data, 0)
+              fault, tid, ts = struct.unpack_from('<QQq', data, 8)
+              pid, code, fcount, fsize, flags, ftoff, stoff = struct.unpack_from(
+                  '<IIIIIII', data, 32
+              )
+              print(f'== {path} ==')
+              print(f'  magic=0x{magic:08x} version={version} fault=0x{fault:x} tid={tid} ts={ts}')
+              print(f'  pid={pid} code={code} frames={fcount} flags=0x{flags:x} size={fsize}')
+              if magic != 0x52434346:
+                  print('  unexpected magic')
+              end = len(data) - 4
+              if 0 < fsize <= len(data):
+                  end = fsize - 4
+              strings = {}
+              pos = stoff
+              while pos + 2 <= end:
+                  n = struct.unpack_from('<H', data, pos)[0]
+                  pos += 2
+                  if n > 4096 or pos + n > end:
+                      break
+                  strings[pos - stoff] = data[pos:pos + n].decode('utf-8', 'replace')
+                  pos += n
+              zero = []
+              for i in range(min(fcount, 128)):
+                  off = ftoff + i * 24
+                  if off + 24 > len(data):
+                      print(f'  [{i}] truncated')
+                      break
+                  raw, modoff, modstr, _ = struct.unpack_from('<QQII', data, off)
+                  name = (
+                      '<none>'
+                      if modstr == NO_STRING
+                      else strings.get(modstr, f'<bad offset {modstr}>')
+                  )
+                  marker = '  <-- ZERO' if raw == 0 else ''
+                  if raw == 0:
+                      zero.append(i)
+                  print(
+                      f'  [{i:2d}] raw=0x{raw:016x} moduleOffset=0x{modoff:x} '
+                      f'module={name}{marker}'
+                  )
+              print(f'  zero frame indices: {zero}')
+          PY
