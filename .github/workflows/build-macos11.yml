@@ -97,6 +97,21 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Verify the artifact before the tests: a flaky test must not hide whether
+      # the binaries really target macOS 11.
+      - name: Verify macOS 11 deployment target
+        working-directory: contrib/macos11
+        run: |
+          binary="$(git rev-parse --show-toplevel)/build/macos11-release/bin/FreeCAD"
+          echo "Inspecting $binary"
+          otool -l "$binary" | grep -A3 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"
+          if otool -l "$binary" | grep -A3 LC_BUILD_VERSION | grep -q "minos 11\."; then
+            echo "OK: deployment target is macOS 11"
+          else
+            echo "::error::FreeCAD does not target macOS 11; a linked dependency likely raised the minimum."
+            exit 1
+          fi
+
       - name: Test
         working-directory: contrib/macos11
         run: pixi run test-release
@@ -113,19 +128,6 @@ jobs:
             tail -n 400 "$log"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Verify macOS 11 deployment target
-        working-directory: contrib/macos11
-        run: |
-          binary="$(git rev-parse --show-toplevel)/build/macos11-release/bin/FreeCAD"
-          echo "Inspecting $binary"
-          otool -l "$binary" | grep -A3 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"
-          if otool -l "$binary" | grep -A3 LC_BUILD_VERSION | grep -q "minos 11\."; then
-            echo "OK: deployment target is macOS 11"
-          else
-            echo "::error::FreeCAD does not target macOS 11; a linked dependency likely raised the minimum."
-            exit 1
-          fi
 
       # Save even when the build or the tests failed, so the next iteration is warm.
       - name: Save ccache
