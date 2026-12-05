@@ -391,6 +391,12 @@
           "conda-release",
           "conda-macos11"
         ],
+        "cacheVariables": {
+          "RELATIVE_RPATH": {
+            "type": "BOOL",
+            "value": "ON"
+          }
+        },
         "binaryDir": "${sourceDir}/build/macos11-release"
       },
       {

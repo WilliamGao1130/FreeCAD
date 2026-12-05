@@ -131,6 +131,23 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # dmgbuild lives in the upstream packaging environment, which is separate
+      # from the build environment.
+      - name: Install packaging environment
+        if: always()
+        working-directory: package/bundle
+        run: pixi install --locked
+
+      # Produce a downloadable DMG even when a test failed, so the build can be
+      # inspected without setting up the pixi environment locally.
+      - name: Package DMG
+        if: always()
+        working-directory: contrib/macos11
+        env:
+          BUILD_TAG: macos11-${{ github.sha }}
+          MACOS_DEPLOYMENT_TARGET: "11.0"
+        run: pixi run package-dmg
+
       # Save even when the build or the tests failed, so the next iteration is warm.
       - name: Save ccache
         if: always()
@@ -150,4 +167,12 @@ jobs:
             build/macos11-release/lib/*.dylib
             build/macos11-release/tests/App_tests_run
             build/macos11-release/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+
+      - name: Upload DMG
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FreeCAD-macos11-dmg-${{ github.sha }}
+          path: package/bundle/osx/*.dmg
           if-no-files-found: warn

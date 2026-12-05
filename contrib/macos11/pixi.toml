@@ -155,6 +155,8 @@ build-audit = { cmd = ['bash', '-o', 'pipefail', '-c', 'cd "$(git rev-parse --sh
 install-rel-with-deb-info = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --install build/macos11-relWithDebInfo'] }
 install-debug = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --install build/macos11-debug'] }
 install-release = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && cmake --install build/macos11-release'] }
+# Build a self-contained DMG from the release build tree.
+package-dmg = { cmd = ['bash', 'package-dmg.sh'], depends-on = ["initialize"] }
 
 test-rel-with-deb-info = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && ctest --test-dir build/macos11-relWithDebInfo'] }
 test-debug = { cmd = ['bash', '-c', 'cd "$(git rev-parse --show-toplevel)" && ctest --test-dir build/macos11-debug'] }

@@ -7,7 +7,8 @@ conda_env="FreeCAD.app/Contents/Resources"
 
 mkdir -p ${conda_env}
 
-cp -a ../../../.pixi/envs/default/* ${conda_env}
+bundle_prefix="${BUNDLE_PREFIX:-../../../.pixi/envs/default}"
+cp -a "${bundle_prefix}"/* ${conda_env}
 
 # delete unnecessary stuff
 rm -rf ${conda_env}/include
@@ -107,7 +108,11 @@ cp Info.plist.template ${conda_env}/../Info.plist
 sed -i "s/FREECAD_BUNDLE_VERSION/${bundle_version}/" ${conda_env}/../Info.plist
 sed -i "s/APPLICATION_MENU_NAME/${application_menu_name}/" ${conda_env}/../Info.plist
 
-pixi list -e default > FreeCAD.app/Contents/packages.txt
+if [[ -n "${BUNDLE_PIXI_MANIFEST:-}" ]]; then
+    (cd "$(dirname "${BUNDLE_PIXI_MANIFEST}")" && pixi list -e default) > FreeCAD.app/Contents/packages.txt
+else
+    pixi list -e default > FreeCAD.app/Contents/packages.txt
+fi
 sed -i '1s/.*/\nLIST OF PACKAGES:/' FreeCAD.app/Contents/packages.txt
 
 echo "Running FreeCAD command-line smoke test..."
