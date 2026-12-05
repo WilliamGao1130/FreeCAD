@@ -1,0 +1,59 @@
+name: Sync with upstream
+
+# Keep this fork's main in sync with FreeCAD/FreeCAD main by merging once a day.
+# Only main is synced: release branches and backport branches are maintained
+# upstream and must not receive merges from main.
+on:
+  schedule:
+    - cron: "0 18 * * *" # 02:00 Asia/Shanghai
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge upstream/main
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/FreeCAD/FreeCAD.git
+          git fetch upstream main
+
+          before=$(git rev-parse HEAD)
+          if ! git merge --no-edit upstream/main; then
+            git merge --abort
+            echo "::error::Merge conflict with upstream/main. Resolve it locally, then push main manually."
+            exit 1
+          fi
+          after=$(git rev-parse HEAD)
+
+          if [ "$before" = "$after" ]; then
+            echo "main is already up to date with upstream/main." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git push origin HEAD:main
+
+          merged=$(git rev-list --count "$before..$after")
+          echo "Merged $merged upstream commit(s) into main." >> "$GITHUB_STEP_SUMMARY"
