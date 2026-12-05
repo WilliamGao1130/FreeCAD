@@ -38,6 +38,11 @@ on:
         required: false
         type: string
         default: "1"
+  # Temporary push trigger for environments where workflow_dispatch is unavailable.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/diagnose-test.yml"
 
 permissions:
   contents: read
@@ -54,7 +59,7 @@ jobs:
       - name: Resolve source run
         id: source
         env:
-          SOURCE_RUN: ${{ inputs.source_run }}
+          SOURCE_RUN: ${{ inputs.source_run || '47546209739' }}
           ARTIFACT_NAME: ${{ inputs.artifact_name }}
         run: |
           run_id="$(printf '%s' "$SOURCE_RUN" | sed -n 's#.*/actions/runs/\([0-9][0-9]*\).*#\1#p')"
@@ -100,9 +105,9 @@ jobs:
       - name: Run selected tests
         working-directory: contrib/macos11
         env:
-          TESTS: ${{ inputs.tests }}
-          TEST_BINARY: ${{ inputs.test_binary }}
-          TEST_REPEAT: ${{ inputs.repeat }}
+          TESTS: ${{ inputs.tests || 'CrashReporterTests.realCrashCapturesUsableFrames' }}
+          TEST_BINARY: ${{ inputs.test_binary || 'Base_tests_run' }}
+          TEST_REPEAT: ${{ inputs.repeat || '1' }}
           QT_QPA_PLATFORM: offscreen
           FC_CRASH_TEST_DIR: /tmp/fc-crash-diag
         run: |
