@@ -345,6 +345,14 @@
           "conda-macos"
         ],
         "cacheVariables": {
+          "CMAKE_CXX_FLAGS": {
+            "type": "STRING",
+            "value": "-D_LIBCPP_DISABLE_AVAILABILITY=1"
+          },
+          "CMAKE_OBJCXX_FLAGS": {
+            "type": "STRING",
+            "value": "-D_LIBCPP_DISABLE_AVAILABILITY=1"
+          },
           "CMAKE_OSX_ARCHITECTURES": {
             "type": "STRING",
             "value": "x86_64"
