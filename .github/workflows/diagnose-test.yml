@@ -178,7 +178,8 @@ jobs:
                   pos += 2
                   if n > 4096 or pos + n > end:
                       break
-                  strings[pos - stoff] = data[pos:pos + n].decode('utf-8', 'replace')
+                  record_offset = pos - 2 - stoff
+                  strings[record_offset] = data[pos:pos + n].decode('utf-8', 'replace')
                   pos += n
               zero = []
               for i in range(min(fcount, 128)):
