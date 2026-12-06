@@ -236,6 +236,12 @@ ParsedCrashReport Base::CrashReporter::parse(const std::string& pathToRawReportF
                 buffer.data() + header.frameTableOffset + (i * sizeof(Frame)),
                 sizeof(Frame)
             );
+            // On macOS the unwinder records a null frame between the signal trampoline
+            // (libsystem_platform) and the interrupted code. It carries no instruction
+            // address and must not be reported as a stack frame.
+            if (rawFrame.rawAddress == 0) {
+                continue;
+            }
             cpptrace::object_frame objectFrame;
             objectFrame.raw_address = rawFrame.rawAddress;
             objectFrame.object_address = rawFrame.moduleOffset;
@@ -283,6 +289,10 @@ ParsedCrashReport Base::CrashReporter::parse(const std::string& pathToRawReportF
                 buffer.data() + header.frameTableOffset + (i * sizeof(Frame)),
                 sizeof(Frame)
             );
+            // Same signal-trampoline gap as in the symbolication branch above.
+            if (rawFrame.rawAddress == 0) {
+                continue;
+            }
 
             ParsedFrame parsedFrame;
             parsedFrame.rawAddress = rawFrame.rawAddress;
